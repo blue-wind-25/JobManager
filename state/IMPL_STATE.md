@@ -83,6 +83,14 @@ boot-scoped monotonic stamp (`elapsed`), `trim_log`, a job trimmed while it writ
   like `env` between backticks outside a data heredoc. Since RDD_020 a quoted heredoc that only feeds `cat > F`,
   `tee F` or `git commit -F -` may contain "env" / "set", and "environment" passes. Write text that names secrets
   with the Write / Edit tools (see CLAUDE.md).
+- `jm applog -f` on a job that has already ended can print nothing, with exit code 0, when the applog command needs
+  more than about 2 s to print its first line. `cmd_applog` sets `heard` to the command's start + 1 s, and kills the
+  command after 1 s of quiet once the job has ended (RDD_011), so start-up and first output must fit in ~2 s.
+  Reproduced on the owner's PC (2026-12-15, 1.11.1): an applog printing after 0.5 s is shown, one printing after 3 s
+  is killed at 2.1 s. Likely cause of the `test_applog` failure on macos-15-intel in CI run 49393766897, attempt 1
+  (`'sim: finished' not found in ''`): the test's command starts Python, sleeps 0.5 s, then prints, which leaves
+  ~1.5 s for start-up, and that runner was slow (suite 574 s; the same commit passed on attempt 2). Not confirmed
+  from that runner itself. Not fixed yet, see Next.
 
 ## Decisions
 
@@ -111,3 +119,5 @@ RDD_020 (2026-11-01, guards: data heredocs, `environ` as a word; port of HowToTr
 1. Finish the CM5 dogfood cycle (design sec 15.2): the chained job (gso_b run 2 `after` the tagger job) runs and
    both results are fetched; then the project retires its old queue scripts.
 2. Then v2.
+3. `jm applog -f` on an ended job: allow more time before the first line than between lines (a proposal, e.g. 10 s;
+   amends RDD_011). It must still end a `tail -f` on an empty log. Test with an applog that prints after ~3 s.
