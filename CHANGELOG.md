@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.1 - 2026-12-15
+
+- Fix: `on_idle` now also follows when `home_rw` made the state dir writable but no job ran (RDD_027): a daemon
+  started at boot with an empty queue, or a change such as `jm config k=v` on an idle machine. The mount used to stay
+  writable until a later job had ended. A mount made writable by hand is still left alone.
+
 ## 1.11.0 - 2026-11-20
 
 - Backfill with run-time estimates (EASY, design sec 12.1, RDD_026): when every running job has an estimate (spec

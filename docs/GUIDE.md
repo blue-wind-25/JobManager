@@ -169,6 +169,8 @@ home_rw        = /usr/local/bin/data-rw.sh   # a jm command that must write find
 - The daemon writes `machine idle` before on_idle, then waits without writing until a command has made the home
   writable again; it is not restarted. A daemon started after a boot, with the mount still read-only, runs
   `home_rw` itself, so a `~/.bashrc` line `jm daemon start` needs nothing before it.
+- After `home_rw`, on_idle follows once nothing has run for `idle_after`, also when no job was started (a boot with an
+  empty queue, a `config k=v`). A mount you made writable yourself is left alone (RDD_027).
 - An idle daemon holds no file open for writing on its home (Unix): a remount read-only fails (EBUSY) while one is.
   A hook that leaves a background process holding its output open makes the daemon wait for `hook_timeout`.
 

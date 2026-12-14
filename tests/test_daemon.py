@@ -516,6 +516,44 @@ class TestReadOnlyHome(JmTestCase):
         self.assertEqual(jm.read_text(os.path.join(self.home, "daemon.pid")).split()[0], pid)
         self.assertIn("home_rw: ", jm.read_text(os.path.join(self.home, "daemon.log")))
 
+    def log_count(self, text):
+        return jm.read_text(os.path.join(self.home, "daemon.log")).count(text)
+
+    def test_daemon_start_without_jobs_goes_read_only_again(self):
+        # RDD_027: a boot with an empty queue. home_rw ran, no job ever starts: on_idle must still follow.
+        self.jm_ok("config", "on_idle=" + self.ro, "home_rw=" + self.rw, "idle_after=0.5s")
+        self.stop_daemon()
+        subprocess.check_call([PY, os.path.join(self.work, "chmod_tree.py"), self.home, "ro"])
+        self.jm_ok("daemon", "start")
+        self.assertEqual(self.log_count("home_rw: "), 1)
+        self.until(lambda: not os.access(self.home, os.W_OK), "on_idle made the home read-only")
+        self.assertFalse(os.path.exists(os.path.join(self.home, "home_rw")))
+
+    def test_change_while_idle_goes_read_only_again(self):
+        # RDD_027: a command that writes but starts no job; on_first_start still runs for the next job.
+        first = os.path.join(self.work, "first.txt")
+        self.jm_ok("config", "on_idle=" + self.ro, "home_rw=" + self.rw, "idle_after=0.5s",
+                   "on_first_start=%s %s _sim --secs 0 --print-env JM_HOOK --out %s" % (q(PY), q(JM), q(first)))
+        a = self.submit(spec(sim(0.2)))
+        self.assertEqual(self.wait_ended(a), "done")
+        self.until(lambda: not os.access(self.home, os.W_OK), "read-only after the job")
+        self.jm_ok("config", "poll=0.3s")
+        self.assertTrue(os.access(self.home, os.W_OK))
+        self.until(lambda: not os.access(self.home, os.W_OK), "read-only after the config change")
+        b = self.submit(spec(sim(0.2)))
+        self.assertEqual(self.wait_ended(b), "done")
+        self.assertEqual(jm.read_text(first).count("JM_HOOK=on_first_start"), 2)
+
+    def test_home_made_writable_by_hand_is_left_alone(self):
+        # Only jm's own home_rw makes on_idle due (RDD_027).
+        self.jm_ok("config", "on_idle=" + self.ro, "home_rw=" + self.rw, "idle_after=0.5s")
+        a = self.submit(spec(sim(0.2)))
+        self.assertEqual(self.wait_ended(a), "done")
+        self.until(lambda: not os.access(self.home, os.W_OK), "read-only after the job")
+        self.make_rw()
+        time.sleep(3.5)
+        self.assertTrue(os.access(self.home, os.W_OK))
+
     def test_read_only_without_home_rw(self):
         self.stop_daemon()
         subprocess.check_call([PY, os.path.join(self.work, "chmod_tree.py"), self.home, "ro"])

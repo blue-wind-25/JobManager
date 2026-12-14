@@ -42,7 +42,7 @@ import threading
 import time
 import traceback
 
-VERSION = "1.11.0"
+VERSION = "1.11.1"
 IS_WIN = os.name == "nt"
 IS_LINUX = sys.platform.startswith("linux")
 JM_PATH = os.path.abspath(__file__)
@@ -942,6 +942,9 @@ class Store(object):
         if rc != 0 or not self.writable():
             raise JmError("home_rw (%s) exited %d and %s is still read-only%s" % (
                 cfg["home_rw"], rc, self.home, (": " + text) if text else ""))
+        # Tell the daemon that on_idle is due again although no job may ever start (RDD_027). Not `machine busy`:
+        # that would skip on_first_start for the next job.
+        write_atomic(self.p("home_rw"), utc() + "\n")
         self.log("home_rw: %s exited 0%s" % (cfg["home_rw"], ("\n" + text) if text else ""))
 
     def init(self):
@@ -1654,6 +1657,8 @@ class DaemonState(object):
     def set_machine(self, store, busy):
         self.busy = busy
         self.idle_since = None
+        if not busy:
+            remove_file(store.p("home_rw"))  # on_idle follows: no longer due (RDD_027)
         write_atomic(store.p("machine"), "%s %s\n" % ("busy" if busy else "idle", utc()))
 
 
@@ -1779,10 +1784,12 @@ def daemon_pass(store, daemon):
                 why = "%s; %s" % (why, blocked)
         ctx.set_state(j, WAITING, why)
     ctx.commit()
-    if use.running == 0 and daemon.busy and not daemon.want_hook:
+    if use.running == 0 and not daemon.want_hook and (daemon.busy or os.path.exists(store.p("home_rw"))):
         # Idle for idle_after before on_idle, so a chain of jobs does not flip the machine back and forth.
+        # `home_rw` made the home writable but no job ran (RDD_027): on_idle is due all the same, after 2 s at least,
+        # so that the command that needed the home writable gets to write.
         daemon.idle_since = daemon.idle_since or time.monotonic()
-        if time.monotonic() - daemon.idle_since >= cfg["idle_after"]:
+        if time.monotonic() - daemon.idle_since >= (cfg["idle_after"] if daemon.busy else max(2.0, cfg["idle_after"])):
             if cfg["on_idle"]:
                 daemon.want_hook = "on_idle"
             else:

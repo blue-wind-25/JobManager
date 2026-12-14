@@ -18,6 +18,7 @@ Last update: 2026-11-20.
 | claude-guards in its own repository; adoption in HowToTrainYourPetAI (CLAUDE_GUARDS.md sec 6) | not started | `guards/` moves out as is |
 | Release 1.0.0 (`VERSION`, CHANGELOG; tag `v1.0.0` on the release PR's merge) | done | |
 | Read-only home while idle: `home_rw`, no writer held by an idle daemon | done (1.1.0) | RDD_014; `TestReadOnlyHome` |
+| `on_idle` after `home_rw` when no job ran | done (1.11.1) | RDD_027; `TestReadOnlyHome` |
 | Spec key `report`, `jm report [ID] [-n N]`, shortcut `jr` | done (1.2.0) | RDD_015; `TestReport`, `TestShortcuts` |
 | Hosts file, `jm ssh` / `scp` / `keygen` / `remote` | done (1.3.0) | RDD_016; `tests/test_remote.py`, CI `jm-ssh`; checked by hand against the CM5 |
 | `jm list --order`, `--fields`, aligned columns; `jl` in run order | done (1.4.0) | RDD_017; `test_list_order_fields_align` |
