@@ -289,6 +289,9 @@ applog = journalctl --user -u my-render -n ${JM_LINES:-100} ${JM_FOLLOW:+-f} --n
   above. Without `-f` jm also keeps only the last N lines of its output itself, so `-n` works with a plain `cat`.
 - With `-f`, jm ends the command (its whole process group) once the job has ended and the command printed
   nothing for a second, so `tail -f` stops by itself; Ctrl-C ends it at once.
+- **`-f` on a job that has already ended** gives the command about 2 s to print its first line. A slower one (a
+  script that loads a lot first, a busy machine) is ended before it prints: no output, exit code 0. Leave out `-f`
+  there: `jm applog J` waits for the command however long it takes.
 - With `--children`, every job in the tree that has an `applog` runs its own (children do not inherit the
   parent's); without `-f` they run one after the other, with `-f` all at once.
 - It gets the config's and the spec's `env` lines and the `JM_*` variables (`JM_ID`, `JM_RUN`, `JM_STATE`, ...),

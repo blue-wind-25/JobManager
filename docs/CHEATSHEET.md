@@ -11,7 +11,7 @@ The shortcuts are shell functions in [examples/jm-shortcuts.sh](../examples/jm-s
 | `je` | `jm list --tree --order --fields id,state,eta` | The same without progress; narrowest, for a phone | Yes |
 | `js [ID]` | `jm status ID` | One job: spec, runs, live RAM and CPU, last 10 log lines | Yes |
 | `jf [ID]` | `jm log -f --children ID` | Follows what the job prints; children too | When the job ends, or Ctrl-C |
-| `ja [ID]` | `jm applog -f --children ID` | Follows the log the job keeps itself; children too | Ctrl-C, or the spec's `applog` ending |
+| `ja [ID]` | `jm applog -f --children ID` | Follows the log the job keeps itself; children too | When the job ends, or Ctrl-C |
 | `jt [ID] [N]` | `jm log -n N --children ID` | Last N lines (30) of what the job printed | Yes |
 | `jr` | `jm report` | The `report` of every queued job | Yes |
 | `jr ID [N]` | `jm report ID [-n N]` | The `report` of one job | Yes |
@@ -63,6 +63,8 @@ running they print `no running job; give an ID` and fail.
 
 ## Traps
 
+- **`ja ID` on an ended job may print nothing.** It follows (`-f`), and then the `applog` command has about 2 s to
+  print its first line. Use `jm applog ID` (no `-f`), which waits for it.
 - `done_check` runs only before a start. A start that exits 0 counts as done, even if the work is incomplete.
 - `jm stop` never restarts by itself, not even after a reboot. `jm requeue` it.
 - Nothing passes along `after`. Dependents of a stopped, held or cancelled job just wait. A cancelled one means forever.
